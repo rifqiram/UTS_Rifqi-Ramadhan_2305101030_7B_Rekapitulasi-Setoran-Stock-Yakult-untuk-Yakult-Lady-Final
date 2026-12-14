@@ -8,7 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,16 +17,41 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.yakult.R
 import com.example.yakult.ui.theme.*
+import com.example.yakult.viewmodel.YakultViewModel
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun DashboardScreen(
+    viewModel: YakultViewModel = viewModel(),
     onAddReceiptClick: () -> Unit,
     onSeeAllClick: () -> Unit,
     onRiwayatClick: () -> Unit,
     onBantuanClick: () -> Unit
 ) {
+    val dbReceipts by viewModel.allReceipts.collectAsState()
+    val totalBottlesSum by viewModel.totalBottlesSum.collectAsState()
+    val receiptCount by viewModel.receiptCount.collectAsState()
+
+    val localeId = Locale.forLanguageTag("id-ID")
+    val symbols = DecimalFormatSymbols(localeId).apply { groupingSeparator = '.' }
+    val decimalFormat = DecimalFormat("#,###", symbols)
+
+    val displayTotal = totalBottlesSum
+    val displayCount = receiptCount
+    val totalFormatted = decimalFormat.format(displayTotal.toLong())
+
+    val currentMonthYear = remember {
+        SimpleDateFormat("MMMM yyyy", localeId).format(Date())
+            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(localeId) else it.toString() }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -45,7 +70,7 @@ fun DashboardScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Yakult Stock",
+                    text = "Dashboard",
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
@@ -94,7 +119,7 @@ fun DashboardScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(text = "Ringkasan Bulan Ini", fontSize = 14.sp, color = TextSecondary)
-                        Text(text = "Oktober 2026", fontSize = 14.sp, color = TextSecondary, fontWeight = FontWeight.Medium)
+                        Text(text = currentMonthYear, fontSize = 14.sp, color = TextSecondary, fontWeight = FontWeight.Medium)
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -105,7 +130,7 @@ fun DashboardScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "8.450",
+                            text = totalFormatted,
                             fontSize = 36.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
@@ -136,7 +161,7 @@ fun DashboardScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "9 Kali Penerimaan",
+                            text = "$displayCount Kali Penerimaan",
                             fontSize = 14.sp,
                             color = TextPrimary,
                             fontWeight = FontWeight.Medium
@@ -189,19 +214,34 @@ fun DashboardScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "3 dari 9 penerimaan · Data contoh",
+                text = "$displayCount penerimaan · Data tersimpan",
                 fontSize = 13.sp,
                 color = TextSecondary
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Recent Receipt Items
-            ReceiptItemCard(date = "10 Okt 2026", qty = "1.000 Botol")
-            Spacer(modifier = Modifier.height(8.dp))
-            ReceiptItemCard(date = "09 Okt 2026", qty = "950 Botol")
-            Spacer(modifier = Modifier.height(8.dp))
-            ReceiptItemCard(date = "08 Okt 2026", qty = "900 Botol")
+            // Recent Receipt Items (Show top 3 from DB)
+            if (dbReceipts.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Belum ada penerimaan stok",
+                        fontSize = 14.sp,
+                        color = TextSecondary
+                    )
+                }
+            } else {
+                dbReceipts.take(3).forEach { receipt ->
+                    val qtyF = decimalFormat.format(receipt.totalBottles.toLong())
+                    ReceiptItemCard(date = receipt.date, qty = "$qtyF Botol")
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+            }
             Spacer(modifier = Modifier.height(16.dp))
         }
     }

@@ -17,32 +17,36 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.yakult.R
+import com.example.yakult.data.ReceiptItem
 import com.example.yakult.ui.theme.*
-
-data class ReceiptUiModel(
-    val date: String,
-    val totalBottles: String,
-    val original: String,
-    val mangga: String,
-    val lessSugar: String,
-    val strawberry: String,
-    var isExpanded: Boolean = false
-)
+import com.example.yakult.viewmodel.YakultViewModel
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 
 @Composable
 fun RiwayatPenerimaanScreen(
+    viewModel: YakultViewModel = viewModel(),
     onBerandaClick: () -> Unit,
     onBantuanClick: () -> Unit,
     onLihatDetailClick: (String) -> Unit
 ) {
-    val receipts = remember {
-        mutableStateListOf(
-            ReceiptUiModel("10 Okt 2026", "2.650 Botol", "1.200 Botol", "0 Botol", "850 Botol", "600 Botol", true),
-            ReceiptUiModel("09 Okt 2026", "950 Botol", "400 Botol", "150 Botol", "200 Botol", "200 Botol", false),
-            ReceiptUiModel("08 Okt 2026", "900 Botol", "500 Botol", "100 Botol", "150 Botol", "150 Botol", false)
-        )
-    }
+    val dbReceipts by viewModel.allReceipts.collectAsState()
+    val totalBottlesSum by viewModel.totalBottlesSum.collectAsState()
+    val receiptCount by viewModel.receiptCount.collectAsState()
+
+    val localeId = Locale.forLanguageTag("id-ID")
+    val symbols = DecimalFormatSymbols(localeId).apply { groupingSeparator = '.' }
+    val decimalFormat = DecimalFormat("#,###", symbols)
+
+    val displayTotal = totalBottlesSum
+    val displayCount = receiptCount
+
+    val totalFormatted = decimalFormat.format(displayTotal.toLong())
+
+    var expandedMap by remember { mutableStateOf(mapOf<Long, Boolean>()) }
 
     Box(
         modifier = Modifier
@@ -71,46 +75,6 @@ fun RiwayatPenerimaanScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Month Filter Card
-            Card(
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceLight),
-                border = BorderStroke(1.dp, BorderColor),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { }
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_calendar),
-                        contentDescription = null,
-                        tint = PrimaryRed,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = "Oktober 2026",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_calendar),
-                        contentDescription = null,
-                        tint = TextSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
             // Monthly Summary Card
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -127,7 +91,7 @@ fun RiwayatPenerimaanScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "8.450",
+                            text = totalFormatted,
                             fontSize = 32.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
@@ -156,7 +120,7 @@ fun RiwayatPenerimaanScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "9 Kali Penerimaan",
+                            text = "$displayCount Kali Penerimaan",
                             fontSize = 14.sp,
                             color = TextPrimary,
                             fontWeight = FontWeight.Medium
@@ -175,17 +139,39 @@ fun RiwayatPenerimaanScreen(
             )
             Spacer(modifier = Modifier.height(12.dp))
 
-            receipts.forEachIndexed { index, receipt ->
-                ReceiptCardItem(
-                    receipt = receipt,
-                    onToggleExpand = {
-                        receipts[index] = receipt.copy(isExpanded = !receipt.isExpanded)
-                    },
-                    onLihatDetail = {
-                        onLihatDetailClick(receipt.date)
-                    }
-                )
-                Spacer(modifier = Modifier.height(12.dp))
+            if (dbReceipts.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 40.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Belum ada riwayat penerimaan stok",
+                        fontSize = 14.sp,
+                        color = TextSecondary
+                    )
+                }
+            } else {
+                dbReceipts.forEach { receipt ->
+                    val isExpanded = expandedMap[receipt.id] ?: (receipt.id == dbReceipts.first().id)
+                    ReceiptCardItem(
+                        receipt = receipt,
+                        isExpanded = isExpanded,
+                        onToggleExpand = {
+                            expandedMap = expandedMap.toMutableMap().apply {
+                                this[receipt.id] = !isExpanded
+                            }
+                        },
+                        onLihatDetail = {
+                            onLihatDetailClick(receipt.date)
+                        },
+                        onDelete = {
+                            viewModel.deleteReceipt(receipt.id)
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
             }
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -194,10 +180,47 @@ fun RiwayatPenerimaanScreen(
 
 @Composable
 fun ReceiptCardItem(
-    receipt: ReceiptUiModel,
+    receipt: ReceiptItem,
+    isExpanded: Boolean,
     onToggleExpand: () -> Unit,
-    onLihatDetail: () -> Unit
+    onLihatDetail: () -> Unit,
+    onDelete: () -> Unit
 ) {
+    var showDeleteDialog by remember { mutableStateOf(false) }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text(text = "Hapus Riwayat", fontWeight = FontWeight.Bold) },
+            text = { Text(text = "Apakah Anda yakin ingin menghapus data penerimaan tanggal ${receipt.date}?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        onDelete()
+                    }
+                ) {
+                    Text(text = "Hapus", color = PrimaryRed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text(text = "Batal", color = TextSecondary)
+                }
+            }
+        )
+    }
+
+    val localeId = Locale.forLanguageTag("id-ID")
+    val symbols = DecimalFormatSymbols(localeId).apply { groupingSeparator = '.' }
+    val decimalFormat = DecimalFormat("#,###", symbols)
+
+    val totalF = decimalFormat.format(receipt.totalBottles.toLong())
+    val origF = decimalFormat.format(receipt.original.toLong())
+    val manggaF = decimalFormat.format(receipt.mangga.toLong())
+    val lessSugarF = decimalFormat.format(receipt.lessSugar.toLong())
+    val strawberryF = decimalFormat.format(receipt.strawberry.toLong())
+
     Card(
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = SurfaceLight),
@@ -215,7 +238,7 @@ fun ReceiptCardItem(
                 Column {
                     Text(text = receipt.date, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text(text = receipt.totalBottles, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PrimaryRed)
+                    Text(text = "$totalF Botol", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PrimaryRed)
                 }
                 Icon(
                     painter = painterResource(id = R.drawable.ic_arrow_back),
@@ -227,7 +250,7 @@ fun ReceiptCardItem(
                 )
             }
 
-            if (receipt.isExpanded) {
+            if (isExpanded) {
                 Spacer(modifier = Modifier.height(12.dp))
                 HorizontalDivider(color = BorderColor)
                 Spacer(modifier = Modifier.height(12.dp))
@@ -240,19 +263,33 @@ fun ReceiptCardItem(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
-                VariantRow(name = "Yakult Original", qty = receipt.original)
-                VariantRow(name = "Yakult Mangga", qty = receipt.mangga)
-                VariantRow(name = "Yakult Less Sugar", qty = receipt.lessSugar)
-                VariantRow(name = "Yakult Strawberry", qty = receipt.strawberry)
+                VariantRow(name = "Yakult Original", qty = "$origF Botol")
+                VariantRow(name = "Yakult Mangga", qty = "$manggaF Botol")
+                VariantRow(name = "Yakult Less Sugar", qty = "$lessSugarF Botol")
+                VariantRow(name = "Yakult Strawberry", qty = "$strawberryF Botol")
 
                 Spacer(modifier = Modifier.height(14.dp))
-                Text(
-                    text = "Lihat Detail",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryRed,
-                    modifier = Modifier.clickable { onLihatDetail() }
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Lihat Detail",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryRed,
+                        modifier = Modifier.clickable { onLihatDetail() }
+                    )
+
+                    Text(
+                        text = "Hapus",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryRed,
+                        modifier = Modifier.clickable { showDeleteDialog = true }
+                    )
+                }
             }
         }
     }

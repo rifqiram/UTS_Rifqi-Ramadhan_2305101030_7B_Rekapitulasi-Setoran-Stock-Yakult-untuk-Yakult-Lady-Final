@@ -8,6 +8,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import com.example.yakult.ui.screens.MainScreen
 import com.example.yakult.ui.theme.YakultTheme
+import com.example.yakult.utils.SessionManager
 
 class MainActivity : AppCompatActivity() {
 
@@ -23,6 +24,12 @@ class MainActivity : AppCompatActivity() {
                     },
                     onLihatDetailClick = { date ->
                         Toast.makeText(this, "${getString(R.string.toast_lihat_detail)} - $date", Toast.LENGTH_SHORT).show()
+                    },
+                    onLogoutClick = {
+                        SessionManager(this).clearSession()
+                        Toast.makeText(this, "Berhasil keluar", Toast.LENGTH_SHORT).show()
+                        startActivity(Intent(this, LoginActivity::class.java))
+                        finish()
                     }
                 )
             }

@@ -13,14 +13,73 @@ import androidx.compose.ui.unit.sp
 import com.example.yakult.R
 import com.example.yakult.ui.theme.*
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
     onAddReceiptClick: () -> Unit,
-    onLihatDetailClick: (String) -> Unit
+    onLihatDetailClick: (String) -> Unit,
+    onLogoutClick: () -> Unit
 ) {
     var currentTab by remember { mutableStateOf(0) }
+    var showMenu by remember { mutableStateOf(false) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            title = { Text(text = "Konfirmasi Keluar", fontWeight = FontWeight.Bold) },
+            text = { Text(text = "Apakah Anda yakin ingin keluar dari akun ini?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLogoutDialog = false
+                        onLogoutClick()
+                    }
+                ) {
+                    Text(text = "Keluar", color = PrimaryRed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutDialog = false }) {
+                    Text(text = "Batal", color = TextSecondary)
+                }
+            }
+        )
+    }
 
     Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(text = "Yakult Stock", fontWeight = FontWeight.Bold, color = TextPrimary) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceLight),
+                actions = {
+                    Box(
+                        modifier = Modifier.wrapContentSize(Alignment.TopEnd)
+                    ) {
+                        IconButton(onClick = { showMenu = true }) {
+                            Text(
+                                text = "⋮",
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(text = "Keluar (Logout)") },
+                                onClick = {
+                                    showMenu = false
+                                    showLogoutDialog = true
+                                }
+                            )
+                        }
+                    }
+                }
+            )
+        },
         bottomBar = {
             Surface(
                 tonalElevation = 8.dp,
@@ -72,19 +131,19 @@ fun MainScreen(
                         )
                     }
 
-                    // Bantuan
+                    // Cetak (PDF Report)
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.clickable { currentTab = 2 }
                     ) {
                         Icon(
-                            painter = painterResource(id = R.drawable.ic_help),
-                            contentDescription = "Bantuan",
+                            painter = painterResource(id = R.drawable.ic_clipboard),
+                            contentDescription = "Cetak",
                             tint = if (currentTab == 2) PrimaryRed else TextSecondary,
                             modifier = Modifier.size(24.dp)
                         )
                         Text(
-                            text = "Bantuan",
+                            text = "Cetak",
                             color = if (currentTab == 2) PrimaryRed else TextSecondary,
                             fontSize = 12.sp,
                             fontWeight = if (currentTab == 2) FontWeight.Bold else FontWeight.Normal
@@ -111,10 +170,7 @@ fun MainScreen(
                     onBantuanClick = { currentTab = 2 },
                     onLihatDetailClick = onLihatDetailClick
                 )
-                2 -> BantuanScreen(
-                    onBerandaClick = { currentTab = 0 },
-                    onRiwayatClick = { currentTab = 1 }
-                )
+                2 -> CetakPdfScreen()
             }
         }
     }

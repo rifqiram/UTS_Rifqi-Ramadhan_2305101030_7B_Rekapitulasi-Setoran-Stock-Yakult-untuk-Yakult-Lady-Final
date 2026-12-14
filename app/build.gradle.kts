@@ -42,6 +42,10 @@ dependencies {
     implementation(libs.androidx.activity)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+
+    // Gson for lightweight local storage persistence
+    implementation("com.google.code.gson:gson:2.11.0")
 
     // Compose BOM & dependencies
     implementation(platform(libs.androidx.compose.bom))

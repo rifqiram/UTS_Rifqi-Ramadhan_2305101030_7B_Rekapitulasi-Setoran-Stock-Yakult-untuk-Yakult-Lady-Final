@@ -63,6 +63,7 @@ fun BantuanScreen(
                 title = "Navigasi Geser (Swipe)",
                 description = "Anda dapat menggeser layar (swipe) ke kiri atau ke kanan di mana saja untuk berpindah dengan cepat antara Beranda, Riwayat, dan Bantuan."
             )
+
             Spacer(modifier = Modifier.height(16.dp))
         }
     }

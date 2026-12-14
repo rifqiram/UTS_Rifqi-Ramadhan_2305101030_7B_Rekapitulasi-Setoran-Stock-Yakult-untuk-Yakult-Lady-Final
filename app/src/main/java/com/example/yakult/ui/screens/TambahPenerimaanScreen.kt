@@ -1,5 +1,6 @@
 package com.example.yakult.ui.screens
 
+import android.app.DatePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,27 +14,48 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.yakult.R
 import com.example.yakult.ui.theme.*
+import com.example.yakult.viewmodel.YakultViewModel
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
+import java.util.Calendar
 import java.util.Locale
 
 @Composable
 fun TambahPenerimaanScreen(
+    viewModel: YakultViewModel = viewModel(),
     onBackClick: () -> Unit,
     onSaveSuccess: () -> Unit
 ) {
-    var dateStr by remember { mutableStateOf("10 Oktober 2026") }
-    var originalStr by remember { mutableStateOf("1200") }
-    var manggaStr by remember { mutableStateOf("0") }
-    var lessSugarStr by remember { mutableStateOf("850") }
-    var strawberryStr by remember { mutableStateOf("600") }
+    val context = LocalContext.current
+    val localeId = Locale.forLanguageTag("id-ID")
+
+    val currentFormattedDate = remember {
+        val calendar = Calendar.getInstance()
+        val day = calendar.get(Calendar.DAY_OF_MONTH)
+        val monthIdx = calendar.get(Calendar.MONTH)
+        val year = calendar.get(Calendar.YEAR)
+        val months = arrayOf(
+            "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+            "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+        )
+        val monthName = if (monthIdx in months.indices) months[monthIdx] else "Desember"
+        String.format(localeId, "%02d %s %d", day, monthName, year)
+    }
+
+    var dateStr by remember { mutableStateOf(currentFormattedDate) }
+    var originalStr by remember { mutableStateOf("") }
+    var manggaStr by remember { mutableStateOf("") }
+    var lessSugarStr by remember { mutableStateOf("") }
+    var strawberryStr by remember { mutableStateOf("") }
 
     val original = originalStr.toIntOrNull() ?: 0
     val mangga = manggaStr.toIntOrNull() ?: 0
@@ -43,7 +65,6 @@ fun TambahPenerimaanScreen(
     val total = original + mangga + lessSugar + strawberry
     val isValid = total > 0
 
-    val localeId = Locale.forLanguageTag("id-ID")
     val symbols = DecimalFormatSymbols(localeId).apply { groupingSeparator = '.' }
     val decimalFormat = DecimalFormat("#,###", symbols)
 
@@ -52,6 +73,22 @@ fun TambahPenerimaanScreen(
     val lessSugarF = decimalFormat.format(lessSugar.toLong())
     val strawberryF = decimalFormat.format(strawberry.toLong())
     val totalF = decimalFormat.format(total.toLong())
+
+    val showDatePicker = {
+        val calendar = Calendar.getInstance()
+        val year = calendar.get(Calendar.YEAR)
+        val month = calendar.get(Calendar.MONTH)
+        val day = calendar.get(Calendar.DAY_OF_MONTH)
+
+        DatePickerDialog(context, { _, selectedYear, selectedMonth, selectedDay ->
+            val months = arrayOf(
+                "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+                "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+            )
+            val monthName = if (selectedMonth in months.indices) months[selectedMonth] else "Desember"
+            dateStr = String.format(localeId, "%02d %s %d", selectedDay, monthName, selectedYear)
+        }, year, month, day).show()
+    }
 
     Scaffold(
         bottomBar = {
@@ -65,7 +102,12 @@ fun TambahPenerimaanScreen(
                         .padding(16.dp)
                 ) {
                     Button(
-                        onClick = { if (isValid) onSaveSuccess() },
+                        onClick = {
+                            if (isValid) {
+                                viewModel.insertReceipt(dateStr, original, mangga, lessSugar, strawberry)
+                                onSaveSuccess()
+                            }
+                        },
                         enabled = isValid,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = PrimaryRed,
@@ -162,7 +204,7 @@ fun TambahPenerimaanScreen(
                     border = BorderStroke(1.dp, BorderColor),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { /* Date picker dialog can be triggered */ }
+                        .clickable { showDatePicker() }
                 ) {
                     Row(
                         modifier = Modifier
@@ -300,6 +342,7 @@ fun VariantInputBox(
                 OutlinedTextField(
                     value = value,
                     onValueChange = onValueChange,
+                    placeholder = { Text("0", color = Color.LightGray) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
