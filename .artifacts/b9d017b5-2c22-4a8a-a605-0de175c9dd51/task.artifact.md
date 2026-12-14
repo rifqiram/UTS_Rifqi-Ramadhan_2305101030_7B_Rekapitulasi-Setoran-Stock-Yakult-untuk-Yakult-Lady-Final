@@ -1,4 +1,0 @@
-- [x] Task 1: Create PdfGenerator.kt utility to generate PDF reports
-- [x] Task 2: Create CetakPdfScreen.kt UI
-- [x] Task 3: Update MainScreen.kt to replace Bantuan tab with Cetak tab
-- [x] Task 4: Verify build and test PDF generation flow
